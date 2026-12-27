@@ -40,45 +40,34 @@ defaults:
 jobs:
   build_and_test:
     strategy:
-      # Preserve results from the other toolchains when one compiler fails.
       fail-fast: false
       matrix:
-        os: [ ubuntu-22.04, ubuntu-24.04, ubuntu-24.04-arm ]
-        compiler: [ g++-11, g++-12, g++-13, clang++-14, clang++-15, clang++-16 ]
-        exclude:
-          - os: ubuntu-22.04
-            compiler: g++-13
-          - os: ubuntu-22.04
-            compiler: clang++-16
-          - os: ubuntu-24.04
-            compiler: clang++-14
-          - os: ubuntu-24.04-arm
-            compiler: g++-11
-          - os: ubuntu-24.04-arm
-            compiler: g++-12
-          - os: ubuntu-24.04-arm
-            compiler: g++-13
-          - os: ubuntu-24.04-arm
-            compiler: clang++-14
+        # The bundled MNT plugins require C++20 ranges support from Clang 16 or newer.
+        os: [ ubuntu-24.04, ubuntu-24.04-arm ]
+        compiler: [ clang++-16, clang++-17, clang++-18, clang++-19 ]
         include:
           - os: ubuntu-22.04
             compiler: g++-10
+          - os: ubuntu-22.04
+            compiler: g++-11
+          - os: ubuntu-22.04
+            compiler: g++-12
+          - os: ubuntu-24.04
+            compiler: g++-11
+          - os: ubuntu-24.04
+            compiler: g++-12
+          - os: ubuntu-24.04
+            compiler: g++-13
           - os: ubuntu-24.04
             compiler: g++-14
-          - os: ubuntu-24.04
-            compiler: clang++-17
-          - os: ubuntu-24.04
-            compiler: clang++-18
-          - os: ubuntu-24.04-arm
-            compiler: clang++-17
-          - os: ubuntu-24.04-arm
-            compiler: clang++-18
 
     name: 🐧 ${{matrix.os}} with ${{matrix.compiler}}
     runs-on: ${{matrix.os}}
 
     steps:
       - name: Install libraries, compiler, and Qt6
+        env:
+          COMPILER: ${{ matrix.compiler }}
         run: |
           sudo apt-get update
           sudo apt-get install -yq \
@@ -98,7 +87,7 @@ jobs:
             libboost-thread-dev \
             libboost-random-dev \
             libtbb-dev \
-            ${{matrix.compiler}}
+            "${COMPILER/clang++-/clang-}"
           if [ "${{matrix.os}}" = "ubuntu-22.04" ]; then
             sudo apt-get install -yq \
               qt6-base-dev qt6-tools-dev libqt6charts6-dev libqt6uitools6 libqt6svg6-dev libxkbcommon-dev
@@ -106,13 +95,6 @@ jobs:
             sudo apt-get install -yq \
               qt6-base-dev qt6-tools-dev qt6-svg-dev qt6-charts-dev libqt6charts6 libqt6uitools6 libqt6svg6
           fi
-
-      # Clang 15 cannot compile the C++20 ranges headers from GCC 14 on Noble.
-      - name: Use libstdc++ 12 headers with Clang 15 on Ubuntu 24.04
-        if: startsWith(matrix.os, 'ubuntu-24.04') && matrix.compiler == 'clang++-15'
-        run: |
-          sudo apt-get install -yq libstdc++-12-dev
-          echo "CXXFLAGS=-nostdinc++ -isystem /usr/include/c++/12 -isystem /usr/include/$(gcc -dumpmachine)/c++/12 -isystem /usr/include/c++/12/backward" >> "$GITHUB_ENV"
 
       # - name: Verify Qt5UiTools Installation
       #   run: |
